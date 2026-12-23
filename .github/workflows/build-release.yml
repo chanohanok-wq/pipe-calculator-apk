@@ -30,7 +30,10 @@ jobs:
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > android/app/release-key.jks
+        run: |
+          mkdir -p android/app
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release-key.jks
+          ls -lh android/app/release-key.jks
       - name: Build signed release AAB
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -39,8 +42,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
+          KEYSTORE_PATH="$(pwd)/app/release-key.jks"
           ./gradlew bundleRelease \
-            -Pandroid.injected.signing.store.file=release-key.jks \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
