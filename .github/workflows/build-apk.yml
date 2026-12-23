@@ -12,16 +12,31 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - run: |
+      - name: Prepare web app and Capacitor
+        run: |
           mkdir -p www
           cp PipeCalculator-Norouzi.html www/index.html
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.norouzi.pipecalculator",
+            "appName": "Pipe Calculator",
+            "webDir": "www"
+          }
+          EOF
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Pipe Calculator" "com.norouzi.pipecalculator" --web-dir=www
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap add android
-          cd android && ./gradlew assembleDebug
+          npx cap copy android
+      - name: Build debug APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: PipeCalculator-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
