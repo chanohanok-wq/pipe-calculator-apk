@@ -59,15 +59,31 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           AAB_PATH=$(ls android/app/build/outputs/bundle/release/*.aab | head -n 1)
-          java -jar bundlesigner-0.1.14.jar genbin \
+          sudo apt-get update && sudo apt-get install -y expect
+          expect << EOF
+          set timeout 120
+          spawn java -jar bundlesigner-0.1.14.jar genbin \
             --bundle "$AAB_PATH" \
             --bin bin-out \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
             --ks release-key.jks \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass "pass:$KEYSTORE_PASSWORD" \
-            --key-pass "pass:$KEY_PASSWORD"
+            -v
+          expect {
+            -re "(?i)keystore.*password|store.*password" { send "$env(KEYSTORE_PASSWORD)\r"; exp_continue }
+            -re "(?i)alias" { send "$env(KEY_ALIAS)\r"; exp_continue }
+            -re "(?i)key.*password" { send "$env(KEY_PASSWORD)\r"; exp_continue }
+            eof
+          }
+          EOF
           ls -la bin-out
+      - name: Collect outputs
+        run: |
+          mkdir -p release-package
+          cp android/app/build/outputs/bundle/release/*.aab release-package/
+          cp bin-out/*.bin release-package/
+          ls -la release-package
       - uses: actions/upload-artifact@v4
         with:
-          name: cafebazaar-bin
-          path: bin-out/*.bin
+          name: cafebazaar-release-package
+          path: release-package/*
